@@ -24,7 +24,7 @@ namespace SBS.Collisions
                     if (obj1 == obj)
                         continue;
                     
-                    if (collider.IsColliding(collider1))
+                    if (collider.IsColliding(collider1).Collided)
                         Debug.Log($"{obj.name} collides with {collider1}");
                 }
             }
