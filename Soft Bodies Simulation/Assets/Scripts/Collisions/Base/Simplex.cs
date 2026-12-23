@@ -64,11 +64,14 @@ namespace SBS.Collisions
 
         private (Simplex, Vector3) GetDirectionForLine()
         {
-            var lineVector = (_point2.DifferencePoint - _point1.DifferencePoint).normalized;
-            var originVector = -_point1.DifferencePoint.normalized;
+            var lineVector = _point2.DifferencePoint - _point1.DifferencePoint;
+            var originVector = -_point1.DifferencePoint;
 
             if (Vector3.Dot(lineVector, originVector) > Precision)
-                return (this, Vector3.Cross(Vector3.Cross(lineVector, originVector), lineVector).normalized);
+            {
+                var direction = Vector3.Cross(Vector3.Cross(lineVector, originVector), lineVector);
+                return (this, direction.sqrMagnitude < Precision * Precision ? Vector3.zero : direction.normalized);
+            }
 
             return (FromSinglePoint(_point1), originVector.normalized);
         }
@@ -80,15 +83,15 @@ namespace SBS.Collisions
             var side2 = _point3.DifferencePoint - _point1.DifferencePoint;
 
             var normal = Vector3.Cross(side2, side1);
-
+            
             var direction1 = Vector3.Cross(normal, side1);
             if (Vector3.Dot(direction1, originVector) > Precision)
                 return (new Simplex(_point1, _point2, SimplexPoint.CreateNull(), SimplexPoint.CreateNull()), direction1.normalized);
 
-            var direction2 = Vector3.Cross(normal, side2);
+            var direction2 = Vector3.Cross(Vector3.Cross(side1, side2), side2);
             if (Vector3.Dot(direction2, originVector) > Precision)
                 return (new Simplex(_point1, _point3, SimplexPoint.CreateNull(), SimplexPoint.CreateNull()), direction2.normalized);
-
+            
             if (Vector3.Dot(normal, originVector) < -Precision)
                 normal = -normal;
 

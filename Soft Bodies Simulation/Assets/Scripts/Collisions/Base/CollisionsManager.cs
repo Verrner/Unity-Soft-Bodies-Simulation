@@ -23,9 +23,12 @@ namespace SBS.Collisions
                 {
                     if (obj1 == obj)
                         continue;
-                    
-                    if (collider.IsColliding(collider1).Collided)
+
+                    var collisionContext = collider.IsColliding(collider1);
+                    if (collisionContext.Type == CollisionContextType.Collided)
                         Debug.Log($"{obj.name} collides with {collider1}");
+                    else if (collisionContext.Type == CollisionContextType.Exception)
+                        Debug.LogError($"Collision exception with {obj.name}: {collisionContext.CollisionExceptionMessage}");
                 }
             }
         }

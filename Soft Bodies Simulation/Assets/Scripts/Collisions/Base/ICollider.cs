@@ -11,7 +11,7 @@ namespace SBS.Collisions
                 foreach (var colliderPart in collider.ConvexParts)
                 {
                     var context = part.IsColliding(colliderPart);
-                    if (context.Collided)
+                    if (context.Type != CollisionContextType.NotCollided)
                         return context;
                 }
             }

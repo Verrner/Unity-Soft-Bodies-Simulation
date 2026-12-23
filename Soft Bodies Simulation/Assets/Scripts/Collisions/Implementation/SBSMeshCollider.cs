@@ -1,4 +1,5 @@
-﻿using UnityEngine;
+﻿using System;
+using UnityEngine;
 
 namespace SBS.Collisions
 {
@@ -14,6 +15,15 @@ namespace SBS.Collisions
         {
             _convexParts = new IConvexColliderPart[]
                 { new MeshConvexColliderPart(meshFilter.sharedMesh.vertices, transform) };
+        }
+
+        private void OnDrawGizmosSelected()
+        {
+            if (meshFilter == null)
+                return;
+
+            Gizmos.color = Color.green;
+            Gizmos.DrawWireMesh(meshFilter.sharedMesh, transform.position, transform.rotation, transform.localScale);
         }
     }
 }

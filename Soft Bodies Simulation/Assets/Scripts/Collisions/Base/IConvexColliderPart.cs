@@ -5,6 +5,7 @@ namespace SBS.Collisions
     public interface IConvexColliderPart
     {
         private const float Precision = 0.0001f;
+        private const int MaxIterations = 10000;
         
         protected Vector3 GetSupportPoint(Vector3 direction);
         
@@ -18,7 +19,7 @@ namespace SBS.Collisions
             
             var simplex = Simplex.FromSinglePoint(simplexPoint);
             
-            while (true)
+            for (var i = 0; i < MaxIterations; i++)
             {
                 (simplex, direction) = simplex.UpdateSimplex();
                 
@@ -27,11 +28,18 @@ namespace SBS.Collisions
                 
                 simplexPoint = GetSimplexPoint(collider, direction);
 
-                if (PointInvalid(simplexPoint.DifferencePoint, direction) || simplex.ContainsPoint(simplexPoint))
+                if (PointInvalid(simplexPoint.DifferencePoint, direction))
                     return CollisionContext.CreateNotCollidedContext();
+
+                if (simplex.ContainsPoint(simplexPoint))
+                    return CollisionContext.CreateExceptionContext($"GJK stagnation. Point: {simplexPoint.DifferencePoint}");
+                
+                //Debug.Log($"Iteration {i}\nSimplex {simplex.GetSimplexType()}\nDirection {direction}\nPoint {simplexPoint.DifferencePoint}");
                 
                 simplex = simplex.AddPoint(simplexPoint);
             }
+
+            return CollisionContext.CreateExceptionContext($"GJK stagnation. Iterations limit reached.");
         }
 
         private bool PointInvalid(Vector3 point, Vector3 direction) => Vector3.Dot(direction, point) < -Precision;
