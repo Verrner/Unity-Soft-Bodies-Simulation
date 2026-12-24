@@ -1,4 +1,5 @@
 ﻿using System;
+using System.Collections.Generic;
 using UnityEngine;
 
 namespace SBS.Collisions
@@ -135,5 +136,7 @@ namespace SBS.Collisions
 
             return normal.normalized;
         }
+        
+        internal List<SimplexPoint> GetPointsList() => new List<SimplexPoint>() { _point1, _point2, _point3, _point4 };
     }
 }

@@ -1,5 +1,4 @@
-﻿using System;
-using UnityEngine;
+﻿using UnityEngine;
 
 namespace SBS.Collisions
 {
@@ -16,17 +15,17 @@ namespace SBS.Collisions
         
         public readonly Vector3 Point;
         public readonly Vector3 Normal;
-        public readonly float IntersectionDepth;
+        public readonly float Depth;
+        
+        public readonly string ExceptionMessage;
 
-        public readonly string CollisionExceptionMessage;
-
-        private CollisionContext(CollisionContextType type, Vector3 point, Vector3 normal, float depth, string collisionExceptionMessage)
+        private CollisionContext(CollisionContextType type, Vector3 point, Vector3 normal, float depth, string exceptionMessage)
         {
             Type = type;
             Point = point;
             Normal = normal;
-            IntersectionDepth = depth;
-            CollisionExceptionMessage = collisionExceptionMessage;
+            Depth = depth;
+            ExceptionMessage = exceptionMessage;
         }
 
         internal static CollisionContext CreateNotCollidedContext() => 
