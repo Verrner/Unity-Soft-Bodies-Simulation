@@ -13,26 +13,26 @@ namespace SBS.Collisions
     {
         public readonly CollisionContextType Type;
         
-        public readonly Vector3 Point;
+        public readonly Vector3[] Points;
         public readonly Vector3 Normal;
         public readonly float Depth;
         
         public readonly string ExceptionMessage;
 
-        private CollisionContext(CollisionContextType type, Vector3 point, Vector3 normal, float depth, string exceptionMessage)
+        private CollisionContext(CollisionContextType type, Vector3[] points, Vector3 normal, float depth, string exceptionMessage)
         {
             Type = type;
-            Point = point;
+            Points = points;
             Normal = normal;
             Depth = depth;
             ExceptionMessage = exceptionMessage;
         }
 
         internal static CollisionContext CreateNotCollidedContext() => 
-            new CollisionContext(CollisionContextType.NotCollided, Vector3.zero, Vector3.zero, 0, string.Empty);
-        internal static CollisionContext CreateCollidedContext(Vector3 point, Vector3 normal, float depth) =>
-            new CollisionContext(CollisionContextType.Collided, point, normal, depth, string.Empty);
+            new CollisionContext(CollisionContextType.NotCollided, null, Vector3.zero, 0, string.Empty);
+        internal static CollisionContext CreateCollidedContext(Vector3[] points, Vector3 normal, float depth) =>
+            new CollisionContext(CollisionContextType.Collided, points, normal, depth, string.Empty);
         internal static CollisionContext CreateExceptionContext(string message) =>
-            new CollisionContext(CollisionContextType.Exception, Vector3.zero, Vector3.zero, 0, message);
+            new CollisionContext(CollisionContextType.Exception, null, Vector3.zero, 0, message);
     }
 }

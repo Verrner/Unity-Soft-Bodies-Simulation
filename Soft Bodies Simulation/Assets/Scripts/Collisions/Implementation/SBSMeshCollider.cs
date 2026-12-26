@@ -14,7 +14,7 @@ namespace SBS.Collisions
         private void Awake()
         {
             _convexParts = new IConvexColliderPart[]
-                { new MeshConvexColliderPart(meshFilter.sharedMesh.vertices, transform) };
+                { new MeshConvexColliderPart(meshFilter.sharedMesh.vertices, meshFilter.sharedMesh.triangles, transform) };
         }
 
         private void OnDrawGizmosSelected()

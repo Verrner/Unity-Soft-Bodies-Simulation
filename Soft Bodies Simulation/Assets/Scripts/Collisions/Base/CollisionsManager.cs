@@ -30,10 +30,14 @@ namespace SBS.Collisions
                     var collisionContext = collider.IsColliding(collider1);
                     if (collisionContext.Type == CollisionContextType.Collided)
                     {
-                        Gizmos.color = Color.red;
-                        Gizmos.DrawWireSphere(collisionContext.Point, .05f);
-                        Gizmos.color = Color.blue;
-                        Gizmos.DrawLine(collisionContext.Point, collisionContext.Point + collisionContext.Normal);
+                        foreach (var point in collisionContext.Points)
+                        {
+                            Gizmos.color = Color.red;
+                            Gizmos.DrawWireSphere(point, .05f);
+                            Gizmos.color = Color.blue;
+                            var lineStart = point - collisionContext.Normal * collisionContext.Depth;
+                            Gizmos.DrawLine(lineStart, lineStart + collisionContext.Normal);
+                        }
                         
                         //Debug.Log($"{obj.name} collides with {collider1}\nPoint: {collisionContext.Point}; Normal: {collisionContext.Normal}; Depth: {collisionContext.Depth}");
                     }

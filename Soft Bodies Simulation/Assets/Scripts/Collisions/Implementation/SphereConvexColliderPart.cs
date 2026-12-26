@@ -19,5 +19,12 @@ namespace SBS.Collisions
             var point = direction * _radius;
             return _transform.TransformPoint(point);
         }
+
+        (Vector3[] points, Vector3 normal) IConvexColliderPart.GetFace(Vector3 direction)
+        {
+            var localDirection = _transform.InverseTransformDirection(direction);
+            var point = localDirection * _radius;
+            return (new []{_transform.TransformPoint(point)}, direction);
+        }
     }
 }
