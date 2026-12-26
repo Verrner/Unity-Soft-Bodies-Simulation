@@ -35,7 +35,7 @@ namespace SBS.Collisions
                         Gizmos.color = Color.blue;
                         Gizmos.DrawLine(collisionContext.Point, collisionContext.Point + collisionContext.Normal);
                         
-                        Debug.Log($"{obj.name} collides with {collider1}\nPoint: {collisionContext.Point}; Normal: {collisionContext.Normal}; Depth: {collisionContext.Depth}");
+                        //Debug.Log($"{obj.name} collides with {collider1}\nPoint: {collisionContext.Point}; Normal: {collisionContext.Normal}; Depth: {collisionContext.Depth}");
                     }
                     else if (collisionContext.Type == CollisionContextType.Exception)
                         Debug.LogError($"Collision exception with {obj.name}: {collisionContext.ExceptionMessage}");

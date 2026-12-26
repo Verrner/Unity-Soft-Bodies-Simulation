@@ -4,13 +4,11 @@ namespace SBS.Collisions
 {
     public interface IConvexColliderPart
     {
-        private const float GJKPrecision = 0.001f;
+        private const float GJKPrecision = 0.0001f;
         private const int MaxGJKIterations = 100;
         
-        private const float EPAPrecision = 0.001f;
-        private const float EPABarycentricCoordinatesPrecision = 0.001f;
-        private const float EPABarycentricErrorPrecision = 0.001f;
-        private const int MaxEPAIterations = 100;
+        private const float EPAPrecision = 0.0001f;
+        private const int MaxEPAIterations = 1000;
         
         protected Vector3 GetSupportPoint(Vector3 direction);
         
@@ -39,8 +37,6 @@ namespace SBS.Collisions
                 if (simplex.ContainsPoint(simplexPoint))
                     return CollisionContext.CreateExceptionContext($"GJK stagnation. Point: {simplexPoint.DifferencePoint}");
                 
-                //Debug.Log($"Iteration {i}\nSimplex {simplex.GetSimplexType()}\nDirection {direction}\nPoint {simplexPoint.DifferencePoint}");
-                
                 simplex = simplex.AddPoint(simplexPoint);
             }
 
@@ -66,59 +62,52 @@ namespace SBS.Collisions
 
                 if (difference < -EPAPrecision)
                     return CollisionContext.CreateExceptionContext("EPA support points exception.");
-                if (difference <= EPAPrecision)
+                if (difference <= EPAPrecision || !polytope.AddNewPoint(newSimplexPoint, closestFace))
                 {
-                    var closestPoint = closestFace.Normal * closestFace.DistanceFromOrigin;
-                    var point1 = polytope.GetPoint(closestFace.Point1Index);
-                    var point2 = polytope.GetPoint(closestFace.Point2Index);
-                    var point3 = polytope.GetPoint(closestFace.Point3Index);
-                    var (u, v, w) = GetBarycentricCoordinates(closestPoint, point1.DifferencePoint, point2.DifferencePoint, point3.DifferencePoint);
+                    var minU = 0f;
+                    var minV = 0f;
+                    var minW = 0f;
+                    var minPoint1 = polytope.GetPoint(closestFace.Point1Index);
+                    var minPoint2 = polytope.GetPoint(closestFace.Point2Index);
+                    var minPoint3 = polytope.GetPoint(closestFace.Point3Index);
+                    var minUVW = float.MaxValue;
                     
-                    var reconstructedPoint = u * point1.DifferencePoint + v * point2.DifferencePoint + w * point3.DifferencePoint;
+                    foreach (var face in polytope.GetClosestFaces(closestFace.DistanceFromOrigin))
+                    {
+                        var point1 = polytope.GetPoint(face.Point1Index);
+                        var point2 = polytope.GetPoint(face.Point2Index);
+                        var point3 = polytope.GetPoint(face.Point3Index);
+                        var (u, v, w) = polytope.GetBarycentricCoordinates(closestFace);
 
-                    var scale = Mathf.Max(point1.DifferencePoint.sqrMagnitude, point2.DifferencePoint.sqrMagnitude, point3.DifferencePoint.sqrMagnitude);
-                    var barycentricError = (reconstructedPoint - closestPoint).sqrMagnitude;
+                        var curMinUVW = Mathf.Min(u, v, w);
+                        if (curMinUVW >= minUVW) continue;
+                        minU  = u;
+                        minV = v;
+                        minW = w;
+                        minUVW = curMinUVW;
+                        minPoint1 = point1;
+                        minPoint2 = point2;
+                        minPoint3 = point3;
+                    }
+
+                    minU = Mathf.Max(0, minU);
+                    minV = Mathf.Max(0, minV);
+                    minW = Mathf.Max(0, minW);
                     
-                    if (u < -EPAPrecision || v  < -EPAPrecision || w < -EPAPrecision || barycentricError > scale * EPABarycentricErrorPrecision)
-                        return CollisionContext.CreateExceptionContext("EPA barycentric coordinates exception.");
+                    var multiplier = 1f / (minU + minV + minW);
+                    minU *= multiplier;
+                    minV *= multiplier;
+                    minW *= multiplier;
                     
-                    var collisionPoint = point1.PointA * u + point2.PointA * v + point3.PointA * w;
+                    var collisionPoint = minPoint1.PointA * minU + minPoint2.PointA * minV + minPoint3.PointA * minW;
                     var normal = -closestFace.Normal;
                     var depth = closestFace.DistanceFromOrigin;
                     
                     return CollisionContext.CreateCollidedContext(collisionPoint, normal, depth);
                 }
-
-                if (!polytope.AddNewPoint(newSimplexPoint))
-                    return CollisionContext.CreateExceptionContext("EPA polytope expansion invalid.");
             }
 
             return CollisionContext.CreateExceptionContext("EPA stagnation. Iterations limit reached.");
-        }
-
-        private (float, float, float) GetBarycentricCoordinates(Vector3 closestPoint, Vector3 point1, Vector3 point2, Vector3 point3)
-        {
-            var vec1 = point2 - point1;
-            var vec2 = point3 - point1;
-            var vec3 = closestPoint - point1;
-
-
-            var dot11 = Vector3.Dot(vec1, vec1);
-            var dot12 = Vector3.Dot(vec1, vec2);
-            var dot22 = Vector3.Dot(vec2, vec2);
-            var dot31 = Vector3.Dot(vec3, vec1);
-            var dot32 = Vector3.Dot(vec3, vec2);
-
-            var denominator = dot11 * dot22 - dot12 * dot12;
-
-            if (denominator < vec1.sqrMagnitude * vec2.sqrMagnitude * EPABarycentricCoordinatesPrecision)
-                return (-1, -1, -1);
-            
-            var v = (dot22 * dot31 - dot12 * dot32) / denominator;
-            var w = (dot11 * dot32 - dot12 * dot31) / denominator;
-            var u = 1f - v - w;
-            
-            return (u, v, w);
         }
         
         private SimplexPoint GetSimplexPoint(IConvexColliderPart collider, Vector3 direction)

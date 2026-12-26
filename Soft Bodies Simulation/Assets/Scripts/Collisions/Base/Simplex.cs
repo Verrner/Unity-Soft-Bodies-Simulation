@@ -71,7 +71,12 @@ namespace SBS.Collisions
             if (Vector3.Dot(lineVector, originVector) > Precision)
             {
                 var direction = Vector3.Cross(Vector3.Cross(lineVector, originVector), lineVector);
-                return (this, direction.sqrMagnitude < Precision * Precision ? Vector3.zero : direction.normalized);
+                if (direction.sqrMagnitude < Precision * Precision)
+                {
+                    var axis = Mathf.Abs(lineVector.x) < Mathf.Abs(lineVector.y) ? Vector3.right : Vector3.up;
+                    direction = Vector3.Cross(lineVector, axis);
+                }
+                return (this, direction.normalized);
             }
 
             return (FromSinglePoint(_point1), originVector.normalized);
@@ -131,7 +136,7 @@ namespace SBS.Collisions
         {
             var normal = Vector3.Cross(point2 - point1, point3 - point1);
             
-            if (Vector3.Dot(normal, oppositePoint - point1) > Precision)
+            if (Vector3.Dot(normal, oppositePoint - point1) > 0f)
                 normal = -normal;
 
             return normal.normalized;

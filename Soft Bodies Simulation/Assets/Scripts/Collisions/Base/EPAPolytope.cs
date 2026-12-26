@@ -7,9 +7,12 @@ namespace SBS.Collisions
     internal struct EPAPolytope
     {
         private const float EPAFaceVisibilityPrecision = 0.00001f;
+        private const float EPAConvexityPrecision = 0.0001f;
+        private const float EPABarycentricCoordinatesDenominatorPrecision = 0.00001f;
+        private const float EPAFaceMinDistancePrecision = 0.0001f;
         
-        private readonly List<EPAPolytopeFace> _faces;
-        private readonly List<SimplexPoint> _points;
+        private List<EPAPolytopeFace> _faces;
+        private List<SimplexPoint> _points;
         
         private EPAPolytope(List<EPAPolytopeFace> faces, List<SimplexPoint> points)
         {
@@ -22,10 +25,10 @@ namespace SBS.Collisions
             var points = simplex.GetPointsList();
             var faces = new List<EPAPolytopeFace>
             {
-                EPAPolytopeFace.Create(0, 1, 2, points, true, out var valid1),
-                EPAPolytopeFace.Create(0, 3, 1, points, true, out var valid2),
-                EPAPolytopeFace.Create(0, 2, 3, points, true, out var valid3),
-                EPAPolytopeFace.Create(1, 3, 2, points, true, out var valid4)
+                EPAPolytopeFace.CreateFromGJKSimplex(0, 1, 2, 3, points, out var valid1),
+                EPAPolytopeFace.CreateFromGJKSimplex(0, 3, 1, 2, points, out var valid2),
+                EPAPolytopeFace.CreateFromGJKSimplex(0, 2, 3, 1, points, out var valid3),
+                EPAPolytopeFace.CreateFromGJKSimplex(1, 3, 2, 0, points, out var valid4)
             };
             
             valid = valid1 && valid2 && valid3 && valid4;
@@ -38,72 +41,88 @@ namespace SBS.Collisions
             var minFace = _faces[0];
             for (var i = 1; i < _faces.Count; i++)
             {
-                if (_faces[i].DistanceFromOrigin < minFace.DistanceFromOrigin)
-                    minFace = _faces[i];
+                if (minFace.DistanceFromOrigin < _faces[i].DistanceFromOrigin)
+                    continue;
+                minFace = _faces[i];
             }
-            
+
             return minFace;
         }
 
-        internal bool AddNewPoint(SimplexPoint point)
+        internal EPAPolytopeFace[] GetClosestFaces(float distance) => _faces
+            .Where(f => Mathf.Abs(f.DistanceFromOrigin - distance) <= EPAFaceMinDistancePrecision).ToArray();
+        
+        internal bool AddNewPoint(SimplexPoint point, EPAPolytopeFace closestFace)
         {
-            var horizonEdges = new List<EPAPolytopeHorizonEdge>();
+            var visible = new bool[_faces.Count];
+            var start = _faces.IndexOf(closestFace);
+            var stack = new Stack<int>();
+            visible[start] = true;
+            stack.Push(start);
 
-            for (var i = _faces.Count - 1; i >= 0; i--)
+            while (stack.Count > 0)
             {
-                var face = _faces[i];
-                if (!IsFaceVisible(face, point))
+                var current = _faces[stack.Pop()];
+                for (var i = 0; i < _faces.Count; i++)
+                {
+                    var face = _faces[i];
+                    if (visible[i] || !SharesEdge(current, face))
+                        continue;
+
+                    var local = point.DifferencePoint - _points[face.Point1Index].DifferencePoint;
+                    if (Vector3.Dot(local, face.Normal) <= -EPAFaceVisibilityPrecision)
+                        continue;
+
+                    visible[i] = true;
+                    stack.Push(i);
+                }
+            }
+            
+            var horizonEdges = new List<EPAPolytopeHorizonEdge>();
+            var faces = new List<EPAPolytopeFace>(_faces);
+            var points = new List<SimplexPoint>(_points);
+
+            for (var i = faces.Count - 1; i >= 0; i--)
+            {
+                var face = faces[i];
+                if (!visible[i])
                     continue;
 
                 AddHorizonEdge(horizonEdges, face.Point1Index, face.Point2Index);
                 AddHorizonEdge(horizonEdges, face.Point2Index, face.Point3Index);
                 AddHorizonEdge(horizonEdges, face.Point3Index, face.Point1Index);
 
-                _faces.RemoveAt(i);
+                faces.RemoveAt(i);
             }
 
-            if (horizonEdges.Count < 3)
-            {
-                //Debug.LogError($"EPA horizon edges are invalid.\nRemaining faces: {_faces.Count}");
+            if (horizonEdges.Count < 3 || faces.Count == 0)
                 return false;
-            }
 
-            if (_faces.Count == 0)
-            {
-                //Debug.LogError("EPA all faces were removed.");
-                return false;
-            }
-
-            //Debug.LogError("EPA edges: " + string.Join(", ", horizonEdges.Select(e => $"{e.Point1} -> {e.Point2}")));
-            //Debug.LogError("EPA faces: " + string.Join(", ", _faces.Select(e => $"{e.Point1Index} -> {e.Point2Index} -> {e.Point3Index}")));
-
-            var newPointIndex = _points.Count;
-            _points.Add(point);
+            var newPointIndex = points.Count;
+            points.Add(point);
 
             foreach (var edge in horizonEdges)
             {
-                var point1 = _points[edge.Point1].DifferencePoint;
-                var point2 = _points[edge.Point2].DifferencePoint;
-                var point3 = _points[newPointIndex].DifferencePoint;
+                var point1 = points[edge.Point1].DifferencePoint;
                 
-                var cross = Vector3.Cross(point2 - point1, point3 - point1);
-                var distance = Vector3.Dot(cross.normalized, point1);
+                var newFace = EPAPolytopeFace.CreateNew(edge.Point1, edge.Point2, newPointIndex, points, out var valid);
                 
-                var newFace = EPAPolytopeFace.Create(edge.Point1, edge.Point2, newPointIndex, _points, false, out var valid);
                 if (!valid)
-                {
-                    Debug.LogError(
-                        $"Edge: {edge.Point1} -> {edge.Point2}\n" +
-                        $"P1: {point1}\n" +
-                        $"P2: {point2}\n" +
-                        $"New point: {point3}\n" +
-                        $"Cross: {cross}\n" +
-                        $"Distance: {distance}");
                     return false;
+
+                for (var i = 0; i < _points.Count; i++)
+                {
+                    var oldPoint = _points[i];
+                    var oldPointDistance = Vector3.Dot(newFace.Normal, oldPoint.DifferencePoint - point1);
+                    if (oldPointDistance >= EPAConvexityPrecision)
+                        return false;
                 }
 
-                _faces.Add(newFace);
+                faces.Add(newFace);
             }
+            
+            _faces = new List<EPAPolytopeFace>(faces);
+            _points = new List<SimplexPoint>(points);
 
             return true;
         }
@@ -120,10 +139,45 @@ namespace SBS.Collisions
                 edges.RemoveAt(reverseIndexEdge);
         }
         
-        private bool IsFaceVisible(EPAPolytopeFace face, SimplexPoint point)
+        private static bool SharesEdge(EPAPolytopeFace a, EPAPolytopeFace b)
         {
-            var local = point.DifferencePoint - _points[face.Point1Index].DifferencePoint;
-            return Vector3.Dot(local, face.Normal) > EPAFaceVisibilityPrecision;
+            var shared = 0;
+            if (b.ContainsPoint(a.Point1Index)) shared++;
+            if (b.ContainsPoint(a.Point2Index)) shared++;
+            if (b.ContainsPoint(a.Point3Index)) shared++;
+            return shared == 2;
+        }
+
+        internal (float u, float v, float w) GetBarycentricCoordinates(EPAPolytopeFace face)
+        {
+            var closestPoint = face.Normal * face.DistanceFromOrigin;
+            var point1 = _points[face.Point1Index].DifferencePoint;
+            var point2 = _points[face.Point2Index].DifferencePoint;
+            var point3 = _points[face.Point3Index].DifferencePoint;
+            
+            var vec1 = point2 - point1;
+            var vec2 = point3 - point1;
+            var vec3 = closestPoint - point1;
+
+
+            var dot11 = Vector3.Dot(vec1, vec1);
+            var dot12 = Vector3.Dot(vec1, vec2);
+            var dot22 = Vector3.Dot(vec2, vec2);
+            var dot31 = Vector3.Dot(vec3, vec1);
+            var dot32 = Vector3.Dot(vec3, vec2);
+
+            var denominator = dot11 * dot22 - dot12 * dot12;
+
+            if (denominator < vec1.sqrMagnitude * vec2.sqrMagnitude * EPABarycentricCoordinatesDenominatorPrecision)
+            {
+                return (-1, -1, -1);
+            }
+
+            var v = (dot22 * dot31 - dot12 * dot32) / denominator;
+            var w = (dot11 * dot32 - dot12 * dot31) / denominator;
+            var u = 1f - v - w;
+            
+            return (u, v, w);
         }
     }
 }
